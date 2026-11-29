@@ -5,7 +5,7 @@ name: iOS TestFlight
 
 on:
   push:
-    branches: [main]
+    branches: [main, t10-ios]
   workflow_dispatch:
 
 # TestFlight 업로드는 하나씩. 새 푸시는 도는 실행 뒤에 기다린다.

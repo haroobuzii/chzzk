@@ -14,3 +14,6 @@
 # 데스크톱 앱 설치 파일(scripts/bundle-app.sh 결과)
 /dist
 .claude/worktrees/
+
+# 파이썬 도우미(scripts/asc.py) 캐시
+__pycache__/

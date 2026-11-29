@@ -1,6 +1,6 @@
 # 데스크톱 앱 배포(녹화방송)
 
-main에 올리면 `.github/workflows/app-release.yml`이 Windows·맥 설치 파일을 만들어 GitHub Release `app-latest`에 덮어 올린다. 결정 배경은 ADR 0009·0010, 조사 메모는 `docs/deploy-notes.md` 5~7장이다.
+main에 올리면 `.github/workflows/app-release.yml`이 Windows·맥 설치 파일을 만들어 GitHub Release `app-latest`에 덮어 올리고, `.github/workflows/ios-testflight.yml`이 iOS 앱을 TestFlight에 올린다(아래 "iOS 앱"). 결정 배경은 ADR 0009·0010, 조사 메모는 `docs/deploy-notes.md` 5~7장이다.
 
 ## 무엇이 어디에 올라가나
 
@@ -57,3 +57,38 @@ Secrets 여섯 개가 **모두** 있으면 Developer ID로 서명하고 공증�
 ## Windows
 
 서명하지 않는다(ADR 0010). 처음 실행하면 SmartScreen이 막으므로 **추가 정보 → 실행**을 누른다. WiX는 dx가 알아서 내려받는다.
+
+## iOS 앱(TestFlight)
+
+main에 올리면 `.github/workflows/ios-testflight.yml`이 iOS 앱을 빌드·서명해 TestFlight에 새 빌드로 올린다. 손으로는 `workflow_dispatch`로 돌린다. 아래 Secrets가 하나라도 없으면 알림(notice)만 남기고 건너뛴다.
+
+- 버전은 `Cargo.toml`의 `version`(`CFBundleShortVersionString`), 빌드 번호는 이 워크플로의 실행 번호(`github.run_number`, `CFBundleVersion`)다. 워크플로 파일 이름을 바꾸면 실행 번호가 1부터 다시 시작하므로 바꾸지 않는다.
+- 러너는 `macos-15`이고, 깔린 Xcode 중 가장 새 정식 버전을 고른다(App Store가 최신 SDK를 요구한다).
+- `scripts/bundle-ios.sh`가 다음을 한다. dx 0.7.10은 `.app`까지만 만들고 배포용 서명·`.ipa`는 해 주지 않기 때문이다.
+  1. `dx bundle --ios --features app --package-types ios`로 `.app`을 만든다(서버는 빌드하지 않는다).
+  2. Info.plist를 보충한다: 이름 "녹화방송", 빌드 번호, `ITSAppUsesNonExemptEncryption=false`(HTTPS만 써서 수출 규정 면제), 아이폰 전용, 빈 `UILaunchScreen`, 최소 iOS 15.0, Xcode가 넣는 `DT*` 빌드 환경 키.
+  3. `ios/Assets.xcassets`(1024×1024 아이콘 한 장)를 `actool`로 컴파일해 넣는다.
+  4. `scripts/asc.py`가 App Store Connect API로 App Store 프로비저닝 프로필을 찾거나 만든다(이름 `com.haroobuzii.chzzk App Store CI <인증서 일련번호 끝 8자리>`). 프로필은 저장해 두지 않으므로 만료돼도 다음 실행이 새로 만든다.
+  5. 프로필의 entitlements로 Apple Distribution 인증서 서명을 하고 `.ipa`로 묶어 `xcrun altool --upload-app`으로 올린다.
+- 올린 뒤 App Store Connect가 처리(보통 10~30분)를 마쳐야 TestFlight에 보인다.
+
+| Secret 이름 | 넣을 값 |
+| --- | --- |
+| `APPLE_TEAM_ID`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`, `APPLE_API_KEY_P8_BASE64` | 맥 서명·공증과 같은 값. API 키 역할은 App Manager 이상(프로필 만들기·업로드) |
+| `APPLE_DISTRIBUTION_P12_BASE64` | "Apple Distribution" 인증서와 개인 키를 담은 `.p12`를 base64로 바꾼 것. 맥의 Developer ID 인증서로는 App Store에 올릴 수 없어 따로 둔다 |
+| `APPLE_DISTRIBUTION_P12_PASSWORD` | 그 `.p12`의 암호 |
+
+Apple Distribution 인증서는 1년마다 만료된다(팀당 최대 3개). 새로 만들 때는
+
+1. 내 컴퓨터에서 키와 CSR을 만든다(저장소 밖, 예: `~/.chzzk-apple`):
+   `openssl req -new -newkey rsa:2048 -nodes -keyout dist.key -out dist.csr -subj "/CN=chzzk CI/C=KR"`
+2. developer.apple.com → Certificates, Identifiers & Profiles → Certificates → **+** → **Apple Distribution** → Continue → `dist.csr` 올리기 → Download(`distribution.cer`).
+3. `.p12`로 묶는다(macOS 기본 `/usr/bin/openssl`을 쓴다. 키체인이 읽는 형식이다):
+   `/usr/bin/openssl x509 -inform DER -in distribution.cer -out dist.pem && /usr/bin/openssl pkcs12 -export -inkey dist.key -in dist.pem -out dist.p12`
+4. `base64 -i dist.p12 | gh secret set APPLE_DISTRIBUTION_P12_BASE64`, 암호는 `gh secret set APPLE_DISTRIBUTION_P12_PASSWORD`로 넣는다.
+
+옛 인증서로 만든 프로필은 다음 실행이 인증서 이름이 바뀐 새 프로필을 만들므로 손댈 필요가 없다.
+
+### TestFlight 공개 링크
+
+App Store Connect → 앱 "녹화방송" → TestFlight → 외부 테스트 그룹을 만들고 빌드를 넣으면 첫 빌드는 베타 앱 심사를 받는다. 심사가 끝나면 그룹의 **공개 링크**를 켜고, 그 주소를 배포 서버 `.env`의 `TESTFLIGHT_URL`에 넣고 서버를 다시 띄운다(다운로드 페이지에 "TestFlight에서 설치"가 나온다).
