@@ -16,3 +16,15 @@
   - 종료: `POST /api/live/1/end` 뒤 5초 안에 재생기가 사라지고 "방송이 종료되었습니다"와 "방송한 시간"이 보였다. MediaMTX의 `read` 세션도 사라졌다.
   - 대체 안내: 웹뷰에서 `window.RTCPeerConnection = undefined`로 지운 뒤 들어가면 "이 앱에서는 실시간 시청을 할 수 없어요", "웹에서 시청하기" 버튼이 보였다.
 - 확인하지 못한 것: "소리 켜기"를 눌러 소리가 나는지(화면 잠김으로 누를 수 없었다).
+
+## 배포된 앱 설치·실행 (티켓 08·11)
+
+| OS·아키텍처 | 받은 곳 | 설치·실행 | 결과 |
+| --- | --- | --- | --- |
+| macOS 15, Apple Silicon | `/download` → `chzzk-macos-arm64.dmg` (`app-latest`, 2026-11-30 빌드) | dmg → 응용 프로그램 → 실행 | 사용자 확인: 경고 없이 열림, 정상 동작("잘 열려") |
+| macOS, Intel | `chzzk-macos-x64.dmg` | (기기 없음) | 서명·공증은 CI에서 통과 |
+| Windows x64 | `chzzk-windows-x64.msi` | (나중에 채운다) | |
+
+- 2026-11-23 첫 빌드는 ad-hoc 서명이라 macOS 15에서 dmg와 앱이 각각 "열지 않음"으로 막혔다. 오른쪽 클릭 → 열기는 macOS 15에서 없어졌고 시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기만 된다.
+- 2026-11-30 Apple Secrets를 넣고 다시 빌드했다. 공증 대기로 맥 빌드가 각각 약 74분 걸렸다.
+- 내려받은 dmg에 격리 표시를 붙여 `spctl` 확인: dmg와 앱 모두 `accepted`, `source=Notarized Developer ID`, `origin=Developer ID Application: Minji Kang (2S4864Q2F5)`. `stapler validate` 통과.
