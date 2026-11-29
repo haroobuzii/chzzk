@@ -1,0 +1,104 @@
+# main에 올릴 때마다 iOS 앱(녹화방송)을 빌드·서명해 TestFlight에 새 빌드로 올린다.
+# 빌드 번호는 이 워크플로의 실행 번호(github.run_number)다. 버전은 Cargo.toml의 version이다.
+# 필요한 Secrets와 만드는 법은 docs/desktop-release.md에 있다. 하나라도 없으면 알림만 남기고 건너뛴다.
+name: iOS TestFlight
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# TestFlight 업로드는 하나씩. 새 푸시는 도는 실행 뒤에 기다린다.
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # 서명·업로드에 필요한 Secrets가 모두 있는지 본다. 없으면 iOS 빌드를 건너뛴다.
+  secrets:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_DISTRIBUTION_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+        run: |
+          missing=()
+          for name in APPLE_TEAM_ID APPLE_API_KEY_ID APPLE_API_ISSUER_ID APPLE_API_KEY_P8_BASE64 \
+            APPLE_DISTRIBUTION_P12_BASE64 APPLE_DISTRIBUTION_P12_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "ready=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice title=iOS TestFlight::Secrets가 없어(${missing[*]}) iOS 빌드와 업로드를 건너뛴다(docs/desktop-release.md)."
+            echo "ready=false" >>"$GITHUB_OUTPUT"
+          fi
+
+  # CI와 같은 검사·테스트. 하나라도 실패하면 올리지 않는다.
+  ci:
+    needs: secrets
+    if: needs.secrets.outputs.ready == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  testflight:
+    needs: ci
+    runs-on: macos-15
+    env:
+      # 앱이 부를 배포 서버(src/app/screens.rs).
+      CHZZK_APP_SERVER_URL: https://chzzk.haroobuzii.com
+    steps:
+      - uses: actions/checkout@v4
+
+      # App Store는 최신 iOS SDK로 빌드한 앱만 받는다. 러너에 깔린 Xcode 중 가장 새 정식 버전을 고른다.
+      - name: Xcode 고르기
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_*.app' ! -name '*beta*' ! -name '*Release_Candidate*' \
+            | sort -V | tail -n 1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      # rust-toolchain.toml에 적힌 버전에 iOS 기기용 타깃을 더한다.
+      - name: Rust 설치
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+
+      # dx 설치는 앱 배포(app-release.yml)와 같다.
+      - uses: cargo-bins/cargo-binstall@851112458b5f28a29e5bc14a690c3f283d9dcc6f # v1.26.2
+        with:
+          version: 1.26.2
+      - name: dx 설치
+        run: cargo binstall dioxus-cli@0.7.10 -y --force
+
+      - name: 빌드·서명하고 TestFlight에 올리기
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_DISTRIBUTION_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+        run: scripts/bundle-ios.sh "${{ github.run_number }}" --upload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chzzk-ios.ipa
+          path: dist/chzzk-ios.ipa
+          if-no-files-found: error
+          retention-days: 7
