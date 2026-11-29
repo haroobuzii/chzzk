@@ -50,7 +50,7 @@ Secrets 여섯 개가 **모두** 있으면 Developer ID로 서명하고 공증�
 | `APPLE_API_KEY_P8_BASE64` | 내려받은 `AuthKey_<KeyID>.p8`을 base64로 바꾼 것 |
 
 - 값은 GitHub Secrets에만 넣는다. 이 저장소나 로그에 남기지 않는다.
-- App Store Connect API 키는 iOS TestFlight 업로드(티켓 10)와 같이 쓴다. 역할은 "Developer" 이상이면 된다.
+- App Store Connect API 키는 iOS TestFlight 업로드와 같이 쓴다. 공증만이면 "Developer"로 되지만, iOS 프로필을 만들려면 "App Manager" 이상이어야 한다.
 - 스크립트는 이 값을 dx가 읽는 이름(`APPLE_CERTIFICATE`, `APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_PATH`)으로 바꿔 넘긴다. dx가 `.app`과 `.dmg`를 hardened runtime으로 서명하고 `notarytool`로 공증한 뒤 staple한다.
 - 서명했을 때는 팀 ID, `spctl`(Gatekeeper), `stapler validate`까지 확인하고, 하나라도 안 맞으면 실패한다.
 
@@ -78,11 +78,11 @@ main에 올리면 `.github/workflows/ios-testflight.yml`이 iOS 앱을 빌드·�
 | `APPLE_DISTRIBUTION_P12_BASE64` | "Apple Distribution" 인증서와 개인 키를 담은 `.p12`를 base64로 바꾼 것. 맥의 Developer ID 인증서로는 App Store에 올릴 수 없어 따로 둔다 |
 | `APPLE_DISTRIBUTION_P12_PASSWORD` | 그 `.p12`의 암호 |
 
-Apple Distribution 인증서는 1년마다 만료된다(팀당 최대 3개). 새로 만들 때는
+Apple Distribution 인증서는 1년마다 만료된다(팀당 최대 3개). 지금 인증서는 2026-11-29에 API로 만들었고 2027-11-29에 만료된다. 새로 만들 때는
 
 1. 내 컴퓨터에서 키와 CSR을 만든다(저장소 밖, 예: `~/.chzzk-apple`):
    `openssl req -new -newkey rsa:2048 -nodes -keyout dist.key -out dist.csr -subj "/CN=chzzk CI/C=KR"`
-2. developer.apple.com → Certificates, Identifiers & Profiles → Certificates → **+** → **Apple Distribution** → Continue → `dist.csr` 올리기 → Download(`distribution.cer`).
+2. developer.apple.com → Certificates, Identifiers & Profiles → Certificates → **+** → **Apple Distribution** → Continue → `dist.csr` 올리기 → Download(`distribution.cer`). API 키 값을 가지고 있으면 대신 `scripts/asc.py create-cert --csr dist.csr --out distribution.cer`(환경 변수는 스크립트 머리말)로 만들어도 된다.
 3. `.p12`로 묶는다(macOS 기본 `/usr/bin/openssl`을 쓴다. 키체인이 읽는 형식이다):
    `/usr/bin/openssl x509 -inform DER -in distribution.cer -out dist.pem && /usr/bin/openssl pkcs12 -export -inkey dist.key -in dist.pem -out dist.p12`
 4. `base64 -i dist.p12 | gh secret set APPLE_DISTRIBUTION_P12_BASE64`, 암호는 `gh secret set APPLE_DISTRIBUTION_P12_PASSWORD`로 넣는다.
