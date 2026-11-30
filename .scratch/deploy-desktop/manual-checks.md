@@ -28,3 +28,11 @@
 - 2026-11-23 첫 빌드는 ad-hoc 서명이라 macOS 15에서 dmg와 앱이 각각 "열지 않음"으로 막혔다. 오른쪽 클릭 → 열기는 macOS 15에서 없어졌고 시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기만 된다.
 - 2026-11-30 Apple Secrets를 넣고 다시 빌드했다. 공증 대기로 맥 빌드가 각각 약 74분 걸렸다.
 - 내려받은 dmg에 격리 표시를 붙여 `spctl` 확인: dmg와 앱 모두 `accepted`, `source=Notarized Developer ID`, `origin=Developer ID Application: Minji Kang (2S4864Q2F5)`. `stapler validate` 통과.
+
+## iOS 앱 (티켓 10)
+
+| 기기 | 받은 곳 | 결과 |
+| --- | --- | --- |
+| iPhone (iOS, TestFlight 내부 그룹) | TestFlight 빌드 4 (`26c1da1`) | 사용자 확인: 목록이 화면 폭에 맞고, 방송 상세에서 녹화 재생 버튼·"웹에서 열기"·"목록으로"가 보인다 |
+
+- 빌드 2·3은 화면이 잘렸다. 데스크톱용 창 크기(1100×760)가 iOS에도 적용돼 웹뷰가 화면보다 컸다. 창 크기를 데스크톱에서만 정하고(빌드 4), viewport `width=device-width, viewport-fit=cover`와 safe-area 여백을 머리에 넣었다(빌드 3).
