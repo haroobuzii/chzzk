@@ -13,12 +13,12 @@
 
 **Blocked by:** 04
 
-**Status:** done (CI run pending)
+**Status:** done
 
-- [x] actionlint와 shellcheck가 CI에서 통과한다. (로컬 통과, CI 실행 대기)
-- [ ] main 푸시 한 번으로 서버 버전이 바뀌고 워크플로가 초록불이다.
-- [ ] 테스트가 실패하면 배포 단계가 돌지 않는다.
-- [ ] 저장소와 로그에 비밀 값이 나오지 않는다.
+- [x] actionlint와 shellcheck가 CI에서 통과한다. (main의 CI 실행 성공)
+- [x] main 푸시 한 번으로 서버 버전이 바뀌고 워크플로가 초록불이다. (2026-11-30 `26c1da1` 푸시: "서버 배포" 성공, `/healthz` version `26c1da1`)
+- [x] 테스트가 실패하면 배포 단계가 돌지 않는다. (`image` 작업이 `needs: ci`라 검사가 실패하면 이미지·배포 작업이 돌지 않는다)
+- [x] 저장소와 로그에 비밀 값이 나오지 않는다. (`scripts/check-secrets.sh` 통과. Secrets는 파일·환경 변수로만 넘기고 출력하지 않는다)
 
 **작업 기록 (2026-11-23)**
 

@@ -1,4 +1,4 @@
-# 녹화방송: 치지직 만들기 ④ 후원
+# 녹화방송: 치지직 만들기 ⑥ 도메인·OCI 배포와 앱
 
 방송을 올리고 시청하는 웹 서비스다. 시청은 누구나 하고, 방송을 만들거나 댓글을 쓰거나 후원하려면 로그인한다. 화면과 서버 모두 Rust [Dioxus](https://dioxuslabs.com) 0.7 fullstack 크레이트 하나로 만들었다.
 
@@ -7,9 +7,287 @@
 - **3단계 (로그인·권한과 댓글)**: 회원가입·로그인이 생겼다. 방송을 만든 사용자가 그 방송의 소유자가 되어 제목 수정, 삭제, 송출과 종료를 소유자만 한다. 로그인한 사용자는 방송에 댓글을 남기고 자기 댓글을 지운다.
 - **4단계 (후원)**: 로그인한 사용자가 방송 상세 화면에서 그 방송의 소유자에게 후원한다. 결제는 토스페이먼츠 **테스트 모드**로 하므로 실제 돈은 나가지 않는다. 서버가 토스에 직접 승인 확인을 한 뒤에만 후원이 확정되고, 상세 화면에 후원 합계와 내역이 보인다.
 
-"치지직 만들기" 과제의 마지막(4단계) 단계이며, 1~3단계 기능을 그대로 유지하며 확장했다. 화면에 보이는 서비스 이름은 "녹화방송"이고, 실제 치지직의 로고·이름·색은 쓰지 않는다.
+- **6단계 (도메인·OCI 배포와 앱)**: 1~4단계 서비스를 오라클 클라우드(OCI) Always Free VM에 올려 **https://chzzk.haroobuzii.com** 으로 공개했다. Windows·macOS 앱과 iOS 앱(TestFlight)을 만들어 [다운로드 페이지](https://chzzk.haroobuzii.com/download)로 배포한다. main에 올리면 테스트, 서버 배포, 앱 빌드가 자동으로 돈다.
 
-용어(방송, 녹화 방송, 라이브 방송, 방송 상태, 송출, 시청, 방송 번호, 사용자, 로그인, 소유자, 댓글, 작성자, 후원, 후원자, 주문서, 승인 확인, 승인 통지)는 [GLOSSARY.md](GLOSSARY.md)를 따른다. 과제 이름의 "도네이션"을 이 문서와 화면에서는 "후원"이라고 부른다. 2단계의 "송출 키"는 3단계에서 소유자 확인으로 바뀌어 없어졌다.
+"치지직 만들기" 과제의 6단계(⑥)까지 한 상태이며, 1~4단계 기능을 그대로 유지하며 확장했다. ⑤(로컬 오토스케일)는 ⑥ 뒤에 따로 한다. 화면에 보이는 서비스 이름은 "녹화방송"이고, 실제 치지직의 로고·이름·색은 쓰지 않는다.
+
+용어(방송, 녹화 방송, 라이브 방송, 방송 상태, 송출, 시청, 방송 번호, 사용자, 로그인, 소유자, 댓글, 작성자, 후원, 후원자, 주문서, 승인 확인, 승인 통지, 배포 서버, 앱, 다운로드 페이지)는 [GLOSSARY.md](GLOSSARY.md)를 따른다. 과제 이름의 "도네이션"을 이 문서와 화면에서는 "후원"이라고, 과제 원문의 "클라이언트"를 "앱"이라고 부른다. 2단계의 "송출 키"는 3단계에서 소유자 확인으로 바뀌어 없어졌다.
+
+## 6단계 구현 범위
+
+### 공개 주소
+
+| 무엇 | 주소 |
+|---|---|
+| 서비스(웹) | https://chzzk.haroobuzii.com |
+| 다운로드 페이지 | https://chzzk.haroobuzii.com/download (머리글의 "앱 다운로드") |
+| 상태 확인 | https://chzzk.haroobuzii.com/healthz |
+| 앱 파일(고정 주소, 언제나 최신) | `https://github.com/haroobuzii/chzzk/releases/download/app-latest/<파일 이름>` |
+
+배포 서버에서도 토스페이먼츠는 **테스트 모드**다. 후원해도 실제로 돈이 나가지 않는다.
+
+### 무엇을 했나
+
+| 기능 | 내용 |
+|---|---|
+| 배포 서버 | OCI 싱가포르 리전의 Always Free ARM VM 한 대에 Docker Compose로 Caddy, 앱, PostgreSQL, MediaMTX를 띄운다([ADR 0008](docs/adr/0008-oci-vm-compose-caddy-ci-deploy.md)). 1~4단계 기능(방송·계정·댓글·후원)이 그대로 돈다. |
+| 도메인과 HTTPS | Cloudflare에서 산 `haroobuzii.com`의 하위 주소 `chzzk.haroobuzii.com`이 VM을 가리킨다. Caddy가 Let's Encrypt 인증서를 자동으로 받아 HTTPS로 제공하고, `http://`는 `https://`로 옮긴다(308). |
+| 상태 확인 `GET /healthz` | DB에 간단한 질의가 되면 200, 안 되면 503. 본문은 `{status, db, mediamtx, version}`이다. MediaMTX 관리 API에 닿지 않으면 `mediamtx: "unreachable"`이지만 녹화·로그인은 되므로 200이다. `version`은 이미지를 만든 커밋 해시다. |
+| 실행 설정 | 서비스 주소(`DOMAIN`), 서버 공인 IP(`PUBLIC_IP`), 비밀 값(DB 비밀번호, 토스 키), TestFlight 링크는 모두 서버의 `.env`로 넣는다([deploy/.env.example](deploy/.env.example)). |
+| 라이브 송출 | 서버에 공인 IP가 있어 휴대폰이 LTE·5G나 다른 와이파이에 있어도 송출·시청된다. 2단계의 "같은 와이파이" 조건은 내 컴퓨터에서 개발할 때만 해당한다. |
+| 앱 | Windows·macOS·iOS 앱을 같은 Dioxus 코드로 만들었다. 배포 서버의 방송 목록을 보고, 녹화 방송을 재생하고, 라이브 방송을 시청한다. 로그인·댓글·후원은 "웹에서 열기"로 기본 브라우저에서 한다([ADR 0009](docs/adr/0009-apps-view-only-open-web.md)). 앱용으로 공개 읽기(목록·단건·영상)와 시청 연결(WHEP)에만 CORS를 열었고, 쿠키는 허용하지 않는다. |
+| 다운로드 페이지 `/download` | OS별 파일 링크, 지원 아키텍처, 설치·실행 방법, iOS TestFlight 링크(설정 값, 없으면 "준비 중")를 보여 준다. |
+| 자동 검사·배포 | main에 올리면 GitHub Actions가 검사·테스트 뒤 서버를 새 버전으로 바꾸고, 데스크톱 앱을 Release `app-latest`에, iOS 앱을 TestFlight에 올린다. 맥 앱은 Developer ID로 서명·공증한다([ADR 0010](docs/adr/0010-apple-developer-testflight-signing.md)). |
+
+### 6단계 범위 밖
+
+- 안드로이드 앱, App Store 정식 출시(TestFlight 공개 링크까지만 한다)
+- Windows 코드 서명. 유료 인증서가 필요해 하지 않았다. 처음 실행할 때 SmartScreen 경고가 나온다.
+- 앱 안의 로그인·댓글·후원·등록·송출. 웹에서 연다([ADR 0009](docs/adr/0009-apps-view-only-open-web.md)).
+- 여러 인스턴스, 오토스케일, 로드 밸런서(⑤에서 로컬로 한다)
+- DB 백업 자동화, 모니터링·알림 서비스(상태 확인 주소까지만)
+- CDN, Cloudflare 프록시(아래 "DNS"처럼 DNS only로 둔다)
+- 실제 결제(토스 라이브 키)
+
+### 도메인
+
+| 항목 | 값 |
+|---|---|
+| 도메인 | `haroobuzii.com` (등록함). 이 서비스는 하위 주소 `chzzk.haroobuzii.com`을 쓴다. |
+| 등록 업체 | Cloudflare Registrar (2026-11-23 구매) |
+| 최초 등록 비용 | $11.17 (1년) |
+| 갱신 비용 | $11.17/년, 자동 갱신 켬 |
+
+Cloudflare Registrar는 등록 기관 원가로 팔고, 그 도메인은 Cloudflare 네임서버(DNS)를 쓴다.
+
+### DNS
+
+Cloudflare 대시보드 → `haroobuzii.com` → **DNS → Records**에 레코드 하나를 둔다.
+
+| 유형 | 이름 | 값 | 프록시 |
+|---|---|---|---|
+| A | `chzzk` | `129.221.239.104` (VM 공인 IP) | **끔 (DNS only, 회색 구름)** |
+
+프록시(주황 구름)를 끄는 이유
+- 무료 플랜 프록시는 업로드 본문을 100 MB로 막는다(413). 녹화 방송은 2 GiB까지 올린다.
+- 프록시는 HTTP(S)만 나른다. 라이브 영상(WebRTC, UDP 8189)은 지나가지 못한다.
+- Caddy가 Let's Encrypt 인증서를 받을 때 쓰는 HTTP·TLS 챌린지가 서버에 그대로 닿아야 한다.
+
+확인: `dig +short chzzk.haroobuzii.com @1.1.1.1`이 `129.221.239.104`를 돌려준다.
+
+### HTTPS
+
+- 서버의 [deploy/compose.yml](deploy/compose.yml)에 있는 Caddy(`caddy:2.11`)가 80·443번을 받는다.
+- `.env`의 `DOMAIN`(`chzzk.haroobuzii.com`)으로 Let's Encrypt 인증서를 자동으로 받고 갱신한다. 인증서는 Docker 볼륨에 두어 다시 띄워도 남는다.
+- `http://`로 들어오면 `308 Permanent Redirect`로 `https://`에 보낸다.
+- 앱 컨테이너로 넘길 때 `X-Forwarded-Proto: https`를 붙여, 앱이 로그인 쿠키에 `Secure`를 붙인다.
+- 2 GiB 업로드를 위해 요청 본문 한도를 앱과 같게 두고, 휴대폰 망에서 업로드가 잠깐 멈춰도 끊지 않게 본문 읽기 대기 시간을 늘렸다.
+- 앱과 MediaMTX의 HTTP 포트는 밖에 열지 않는다. 밖에서 닿는 것은 Caddy(80·443)와 라이브 영상(UDP 8189)뿐이다.
+
+확인: `curl -sI http://chzzk.haroobuzii.com/`이 308과 `Location: https://chzzk.haroobuzii.com/`을, `curl -s https://chzzk.haroobuzii.com/healthz`가 `{"db":"ok","mediamtx":"ok","status":"ok","version":"<커밋 해시>"}`를 돌려준다.
+
+### OCI VM
+
+| 항목 | 값 |
+|---|---|
+| 리전 | 싱가포르 `ap-singapore-1` (홈 리전, 가용 영역 1개) |
+| shape | `VM.Standard.A1.Flex` (ARM64, Ampere) |
+| OCPU·메모리 | 2 OCPU · 12 GB |
+| OS | Ubuntu 24.04 (aarch64, Canonical 이미지) |
+| 부트 볼륨 | 100 GB |
+| 네트워크 | VCN `chzzk-vcn`(10.0.0.0/16), 인터넷 게이트웨이, 공개 서브넷(10.0.0.0/24), 공인 IP |
+| 들어오는 포트 | TCP 22(SSH)·80(HTTP)·443(HTTPS), UDP 8189(라이브 영상) |
+
+**Always Free 선택 근거** ([Oracle 문서](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), 조사 메모 [docs/deploy-notes.md](docs/deploy-notes.md))
+
+- Always Free 컴퓨트는 **홈 리전**에서만 만들 수 있다. 계정의 홈 리전이 싱가포르라 싱가포르에 만들었다(홈 리전은 바꿀 수 없다).
+- A1의 무료 한도는 월 1,500 OCPU시간·9,000 GB시간, 곧 **2 OCPU·12 GB**다. 계정에 다른 A1 인스턴스가 없어 한도를 이 VM 한 대에 다 썼다. 무료로 쓸 수 있는 가장 큰 서버다.
+- 부트 볼륨 100 GB는 무료 블록 스토리지 한도(부트+블록 합쳐 200 GB) 안이다. 녹화 영상을 여기에 저장한다.
+- 무료 대안인 `VM.Standard.E2.1.Micro`(AMD)는 메모리가 1 GB라 앱, PostgreSQL, MediaMTX, Caddy를 함께 돌리기에 부족해 쓰지 않았다.
+- 우리가 쓰는 Docker 이미지(앱, `postgres:17`, `caddy:2.11`, `bluenviron/mediamtx:1.21.3`)는 모두 arm64를 제공한다. 앱 이미지는 GitHub의 ARM64 러너가 만든다.
+
+**재고 부족과 Pay As You Go**
+
+- 처음에는 A1을 만들 때 `Out of host capacity`(홈 리전에 무료 shape 재고 없음) 오류가 계속 났다. 싱가포르는 가용 영역이 하나라 다른 영역으로 옮길 수도 없었다.
+- Oracle 문서가 권하는 대로 계정을 **Pay As You Go**로 업그레이드한 뒤 VM이 만들어졌다. 업그레이드해도 Always Free 리소스는 과금되지 않는다.
+- 무료 shape만 만들었고, 청구 화면에서 이번 달 비용이 **0.0**인 것을 확인했다.
+- 무료 범위를 넘는 청구가 생기면 바로 알 수 있게 **$1 예산(Budget)과 메일 알림**을 걸었다.
+
+**유휴 인스턴스 회수 조건**
+
+Oracle은 Always Free 인스턴스가 7일 동안 아래를 **모두** 만족하면 유휴로 보고 회수할 수 있다.
+
+- CPU 사용률(95번째 백분위) 20% 미만
+- 네트워크 사용률 20% 미만
+- 메모리 사용률 20% 미만(A1에만 적용)
+
+트래픽이 적은 과제 서버는 이 조건에 걸릴 수 있다. 회수되면 VM을 다시 만들어야 하므로, 아래 재현 절차를 스크립트로 저장소에 남겼다.
+
+### 배포 서버 구성
+
+```
+인터넷 ──HTTPS 443 / HTTP 80──► Caddy ──► 앱 (ghcr.io/haroobuzii/chzzk, 8080) ──► PostgreSQL (볼륨)
+   │                         (Let's Encrypt)    │  └─ 영상 보관 폴더 (볼륨)
+   │                                            └─ WHIP/WHEP 중계·상태 감시 ──► MediaMTX (8889·9997, 서버 안에서만)
+   └──── UDP 8189 (라이브 영상) ────────────────────────────────────────────────► MediaMTX
+```
+
+- 서버의 `/srv/chzzk`에는 [deploy/compose.yml](deploy/compose.yml)(Caddy·MediaMTX 설정 포함)과 `.env` 두 파일만 있다. 로컬 개발용 `docker-compose.yml`과 따로 둔다.
+- MediaMTX는 VM 안에서 공인 IP가 보이지 않아, `.env`의 `PUBLIC_IP`를 추가 ICE 후보(`MTX_WEBRTCADDITIONALHOSTS`)로 넘긴다.
+- 방화벽은 두 겹이다. VCN 보안 목록과 Ubuntu 이미지 안의 iptables 둘 다 열어야 한다(cloud-init이 연다).
+
+### 재현 절차
+
+OCI 계정, 이 저장소, Cloudflare에 등록한 도메인이 있다고 본다. 자세한 설명은 [docs/deploy.md](docs/deploy.md)에 있다.
+
+1. **준비(내 컴퓨터)**: [OCI CLI](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/cliinstall.htm)를 설치하고 `oci setup config`로 API 키와 `~/.oci/config`를 만든다. 서버 관리용 SSH 키를 만든다.
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/chzzk_oci
+   ```
+
+2. **인프라 만들기**: 스크립트가 VCN, 인터넷 게이트웨이, 공개 서브넷, 보안 목록(22·80·443/TCP, 8189/UDP), VM을 만들고 공인 IP를 출력한다. 이미 있는 것은 다시 만들지 않으므로 `Out of host capacity`가 나면 그대로 다시 실행한다.
+
+   ```bash
+   deploy/oci/create-infra.sh ~/.ssh/chzzk_oci.pub
+   ```
+
+3. **서버 준비(cloud-init, 자동)**: VM이 처음 켜질 때 [deploy/oci/cloud-init.yaml](deploy/oci/cloud-init.yaml)이 Docker 설치, iptables에 80·443·UDP 8189 열기, `/srv/chzzk` 만들기를 한다. 몇 분 뒤 확인한다.
+
+   ```bash
+   ssh -i ~/.ssh/chzzk_oci ubuntu@<공인 IP> 'docker --version && ls -ld /srv/chzzk'
+   ```
+
+4. **서버 `.env`(비밀 값)**: 운영용 compose와 예시 파일을 올리고 채운다. DB 비밀번호는 서버에서 무작위로 만들어 화면에 찍지 않는다.
+
+   ```bash
+   scp -i ~/.ssh/chzzk_oci deploy/compose.yml ubuntu@<공인 IP>:/srv/chzzk/compose.yml
+   scp -i ~/.ssh/chzzk_oci deploy/.env.example ubuntu@<공인 IP>:/srv/chzzk/.env
+   ssh -i ~/.ssh/chzzk_oci ubuntu@<공인 IP>
+   cd /srv/chzzk && chmod 600 .env
+   sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/" .env
+   nano .env   # PUBLIC_IP=<공인 IP>, DOMAIN, 토스 테스트 키(test_ck_…, test_sk_…), TESTFLIGHT_URL
+   ```
+
+5. **DNS**: 위 "DNS"처럼 Cloudflare에 `chzzk` A 레코드를 공인 IP로, **DNS only**로 넣는다. `dig +short`로 IP가 나오는지 본다.
+
+6. **첫 배포**
+   1. GitHub Secrets에 배포 전용 SSH 키, 서버 주소, known_hosts를 넣는다([docs/deploy.md](docs/deploy.md) "배포 전용 SSH 키 만들기").
+   2. main에 올리거나 Actions의 "서버 배포"를 손으로 돌린다. 처음 한 번은 GHCR 패키지가 비공개로 만들어져 서버가 받지 못하므로, 패키지를 **Public**으로 바꾸고 실패한 작업을 다시 돌린다(같은 문서 "GHCR 패키지 공개").
+   3. 서버에서 Caddy가 인증서를 받으면 끝난다. `curl -s https://chzzk.haroobuzii.com/healthz`가 200이고 `version`이 방금 올린 커밋이다.
+
+앱 Secrets(맥 서명·공증, iOS TestFlight)는 [docs/desktop-release.md](docs/desktop-release.md)에 넣는 법이 있다. 없으면 맥 앱은 서명 없이 만들어지고 iOS 작업은 건너뛴다.
+
+### 자동 배포 흐름
+
+main에 푸시하면 세 워크플로가 함께 돈다. 셋 다 먼저 [ci.yml](.github/workflows/ci.yml)의 검사를 부르고, 하나라도 실패하면 배포·빌드는 돌지 않는다.
+
+```
+main 푸시
+ ├─ ci.yml: actionlint, shellcheck, 운영용 compose 검사, fmt, 빌드 검사(웹·서버·앱), 테스트, README 개수, 비밀 키 검사
+ ├─ deploy.yml (서버 배포, 한 번에 하나)
+ │    1. ubuntu-24.04-arm 러너에서 ARM64 이미지 빌드
+ │    2. GHCR에 ghcr.io/haroobuzii/chzzk:<짧은 커밋 해시>와 :latest로 올림
+ │    3. SSH로 서버에 들어가 compose.yml을 덮어쓰고 .env의 IMAGE_TAG를 새 해시로 바꾼 뒤 docker compose pull && up -d
+ │    4. https://chzzk.haroobuzii.com/healthz 의 version이 새 해시가 될 때까지 기다림(5분 넘으면 실패)
+ ├─ app-release.yml (데스크톱 앱)
+ │    windows-latest → chzzk-windows-x64.msi
+ │    macos-15 → chzzk-macos-arm64.dmg, macos-15-intel → chzzk-macos-x64.dmg (Developer ID 서명·공증·staple)
+ │    세 파일이 다 만들어지면 Release app-latest에 같은 이름으로 덮어 올리고 태그를 이 커밋으로 옮김
+ └─ ios-testflight.yml (iOS 앱)
+      macos-15 → 빌드·Apple Distribution 서명 → .ipa → TestFlight 업로드(빌드 번호 = 실행 번호)
+```
+
+되돌리려면 서버 `.env`의 `IMAGE_TAG`를 이전 해시로 바꾸고 `docker compose pull app && docker compose up -d` 한다.
+
+### 비밀 값 위치
+
+실제 값은 저장소에 없다. 저장소에는 자리표시자([deploy/.env.example](deploy/.env.example), `.env.example`)만 있고, 비밀 키가 섞여 들어가지 않았는지는 `scripts/check-secrets.sh`로 검사한다(CI에서도 돈다).
+
+| 어디 | 이름 | 내용 |
+|---|---|---|
+| 서버 `/srv/chzzk/.env` | `DB_PASSWORD` | PostgreSQL 비밀번호(서버에서 무작위 생성) |
+| 서버 `/srv/chzzk/.env` | `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | 토스페이먼츠 테스트 키 |
+| GitHub Secrets | `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | 서버 배포용 SSH 키, 서버 주소, 호스트 키 |
+| GitHub Secrets | `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD` | 맥 앱 Developer ID Application 인증서와 암호 |
+| GitHub Secrets | `APPLE_TEAM_ID`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`, `APPLE_API_KEY_P8_BASE64` | Apple 팀 ID, App Store Connect API 키(공증·TestFlight) |
+| GitHub Secrets | `APPLE_DISTRIBUTION_P12_BASE64`, `APPLE_DISTRIBUTION_P12_PASSWORD` | iOS 앱 Apple Distribution 인증서와 암호 |
+| GitHub(자동) | `GITHUB_TOKEN` | GHCR 이미지·Release 올리기. 따로 넣지 않는다. |
+| 내 컴퓨터 | `~/.oci/`, `~/.ssh/chzzk_oci`, `~/.ssh/chzzk_deploy`, `~/.chzzk-apple/` | OCI API 키, 서버 관리용·배포용 SSH 키, Apple 인증서 원본 |
+
+`.env`의 나머지 값(`PUBLIC_IP`, `DOMAIN`, `IMAGE_TAG`, `TESTFLIGHT_URL`)은 비밀이 아닌 설정이다.
+
+### 앱 다운로드와 설치·실행
+
+[다운로드 페이지](https://chzzk.haroobuzii.com/download)에서 OS에 맞는 파일을 받는다. 앱은 언제나 배포 서버(`https://chzzk.haroobuzii.com`)를 본다.
+
+| OS | 지원 아키텍처 | 파일 |
+|---|---|---|
+| Windows 10 이상 | x64 | [chzzk-windows-x64.msi](https://github.com/haroobuzii/chzzk/releases/download/app-latest/chzzk-windows-x64.msi) |
+| macOS 11 이상 | Apple Silicon(arm64) | [chzzk-macos-arm64.dmg](https://github.com/haroobuzii/chzzk/releases/download/app-latest/chzzk-macos-arm64.dmg) |
+| macOS 11 이상 | Intel(x64) | [chzzk-macos-x64.dmg](https://github.com/haroobuzii/chzzk/releases/download/app-latest/chzzk-macos-x64.dmg) |
+| iOS 15 이상 (iPhone) | arm64 | TestFlight 공개 링크 (베타 앱 심사 대기 중. 링크가 나오면 다운로드 페이지에 "TestFlight에서 설치"가 보인다) |
+
+**Windows**
+
+1. `chzzk-windows-x64.msi`를 내려받아 연다.
+2. 서명하지 않은 설치 파일이라 "Windows의 PC 보호"(SmartScreen) 창이 뜬다. **추가 정보 → 실행**을 누른다.
+3. 설치 화면에는 이름이 **Chzzk**로 나온다(기본 설치 프로그램 템플릿이 한글 이름을 받지 못한다). 설치가 끝나면 시작 메뉴에서 실행한다. 창 제목은 **녹화방송**이다.
+
+**macOS**
+
+1. 내 맥의 칩(Apple 메뉴 → 이 Mac에 관하여 → 칩)에 맞는 `.dmg`를 내려받아 연다.
+2. **녹화방송**을 **응용 프로그램** 폴더로 끌어 놓고, 응용 프로그램 폴더에서 연다.
+3. 처음 열 때 "인터넷에서 다운로드한 앱입니다" 확인 창이 한 번 뜨면 **열기**를 누른다. Developer ID로 서명·공증한 앱이라 다른 경고는 나오지 않는다.
+
+**iOS (iPhone)**
+
+1. App Store에서 **TestFlight** 앱을 설치한다.
+2. 아이폰에서 TestFlight 공개 링크를 열고 **수락 → 설치**를 누른다.
+3. 홈 화면의 **녹화방송**을 연다.
+
+**설치 뒤 확인할 것(모든 OS)**
+
+1. 앱을 열면 방송 목록이 나온다. 웹 https://chzzk.haroobuzii.com 의 목록과 같다.
+2. 녹화 방송을 누르면 앱 안에서 영상이 재생되고, 재생 막대로 건너뛸 수 있다.
+3. 방송 중인 라이브 방송을 누르면 앱 안에서 시청한다. 웹뷰가 WebRTC를 지원하지 않으면 "웹에서 시청하기" 버튼이 나온다.
+4. "웹에서 열기"를 누르면 기본 브라우저에서 같은 방송 페이지가 열린다(로그인·댓글·후원은 거기서).
+5. 인터넷이 끊겼거나 서버에 닿지 않으면 "서버에 연결할 수 없어요"와 "다시 시도"가 나온다.
+
+### 테스트한 OS·아키텍처와 결과
+
+| 대상 | 받은 곳·방법 | 확인한 것 | 결과 |
+|---|---|---|---|
+| 웹, 휴대폰 LTE(외부 네트워크) | https://chzzk.haroobuzii.com | HTTPS 자물쇠, 가입·로그인, 녹화 업로드·재생, 라이브 송출(같은 와이파이 아님)·시청, 댓글, 테스트 후원 | 됨 (2026-11-23) |
+| 배포 서버 | `curl` | `/healthz` 200, `http://` → 308, `sudo reboot` 뒤 서비스 자동 시작과 데이터 유지 | 됨 (2026-11-23) |
+| macOS 15, Apple Silicon(arm64) | `/download` → `chzzk-macos-arm64.dmg` (`app-latest`, 2026-11-30 빌드) | dmg → 응용 프로그램 → 실행 | 경고 없이 열리고 정상 동작. `spctl`로 dmg와 앱 모두 `accepted`(`Notarized Developer ID`), `stapler validate` 통과 |
+| macOS, Intel(x64) | `chzzk-macos-x64.dmg` | 기기가 없어 실행은 못 했다 | CI에서 서명·공증·`spctl` 확인 통과 |
+| Windows x64 | `/download` → `chzzk-windows-x64.msi` | 설치·실행, 목록, 재생 | **(확인 예정)** |
+| iPhone (iOS) | TestFlight 빌드 4 (내부 테스트 그룹) | 설치·실행, 목록, 방송 상세 | 목록이 화면 폭에 맞고, 상세에서 녹화 재생 버튼·"웹에서 열기"·"목록으로"가 보인다 |
+| macOS 15 앱의 라이브 시청 | 로컬 서버를 가리킨 개발 빌드(2026-11-23) | WKWebView에서 WHEP 시청, 방송 종료 반영, WebRTC가 없을 때 안내 | 됨. 640x360 영상이 재생되고, 종료 5초 안에 "방송이 종료되었습니다", WebRTC를 지우면 "웹에서 시청하기"가 보였다 |
+
+- 2026-11-23 첫 맥 빌드는 Apple 서명 전이라 ad-hoc 서명이었고, macOS 15에서 "그래도 열기"를 거쳐야 열렸다. 2026-11-30 서명·공증 Secrets를 넣고 다시 빌드한 뒤로는 경고 없이 열린다.
+- iOS 빌드 2·3은 데스크톱용 창 크기가 iOS에도 적용돼 화면이 잘렸다. 창 크기를 데스크톱에서만 정하고 viewport·safe-area를 맞춘 빌드 4에서 고쳤다.
+
+### 리소스 정리
+
+과제가 끝난 뒤 비용이 생기지 않게 하려면 아래 순서로 지운다.
+
+1. **OCI** (콘솔 또는 OCI CLI)
+   1. 컴퓨트 → 인스턴스 → `chzzk` → **종료(Terminate)**, "부트 볼륨 영구 삭제"를 고른다. 영상과 DB도 함께 지워진다.
+   2. 네트워킹 → 가상 클라우드 네트워크 → `chzzk-vcn` → **삭제**(서브넷, 인터넷 게이트웨이, 경로·보안 목록을 함께 지운다).
+   3. 청구 및 비용 관리 → 예산 → $1 예산을 지운다(마지막에 지우면 그 사이 청구도 알림을 받는다).
+   4. 내 프로필 → API 키에서 이 컴퓨터의 API 키를 지우고, 내 컴퓨터의 `~/.oci/`를 지운다.
+2. **Cloudflare**: `haroobuzii.com` → DNS → `chzzk` A 레코드를 지운다. 도메인을 더 쓰지 않으면 Registrar에서 자동 갱신을 끈다(등록비는 환불되지 않는다).
+3. **GitHub**
+   - Release와 태그: `gh release delete app-latest --cleanup-tag`
+   - GHCR 패키지: 프로필 → Packages → `chzzk` → Package settings → **Delete this package**
+   - Secrets: `gh secret delete <이름>` (위 "비밀 값 위치"의 GitHub Secrets 전부)
+4. **Apple**
+   - developer.apple.com → Certificates에서 Developer ID Application, Apple Distribution 인증서를 **Revoke**하고, Profiles에서 `com.haroobuzii.chzzk` App Store 프로필을 지운다.
+   - App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API에서 키를 **폐기**한다.
+   - App Store Connect → 앱 "녹화방송" → TestFlight에서 테스트를 멈춘다. 개발자 프로그램을 더 쓰지 않으면 멤버십 자동 갱신을 끈다.
+5. **내 컴퓨터**: `~/.ssh/chzzk_oci*`, `~/.ssh/chzzk_deploy*`, `~/.chzzk-apple/`을 지운다.
 
 ## 4단계 구현 범위
 
@@ -59,7 +337,7 @@
 
 ### 4단계 범위 밖과 한계
 
-- **실제 결제를 하지 않는다.** 라이브 키, 사업자 등록·전자결제 계약, 실제 서버 배포는 하지 않는다.
+- **실제 결제를 하지 않는다.** 라이브 키, 사업자 등록·전자결제 계약은 하지 않는다. 서버 배포는 6단계에서 했고, 배포 서버에서도 토스는 테스트 모드다.
 - 환불(결제 취소 API), 부분 취소. 테스트 결제는 토스 개발자센터의 테스트 결제내역에서 취소할 수 있지만, 그래도 우리 서비스의 후원은 그대로 남는다.
 - 정산, 방송자 수익 화면, 출금
 - 카드 결제창 밖의 결제 수단(계좌이체, 휴대폰, 가상계좌) 버튼. 계좌이체는 테스트에도 공동인증서가 필요하고, 가상계좌는 입금 대기 상태가 따로 생긴다. 결제 회사와 이야기하는 코드를 한 곳에 모아 두어 나중에 더할 수 있다.
@@ -139,7 +417,7 @@
 | 송출 종료 | "방송 종료"를 누르면 송출이 멈추고, 방송 상태가 종료가 되고, 카메라와 마이크가 꺼진다. |
 | 자동 종료 | 송출 화면을 닫거나, 와이파이가 끊기거나, 화면이 잠겨 영상이 끊기면 서버가 몇 초 안에 알아채 방송을 종료로 바꾼다. 송출 화면을 떠날 때도 종료 요청을 한 번 보낸다. |
 | 화면 꺼짐 막기 | 송출 중에는 화면이 저절로 꺼지지 않게 한다(Screen Wake Lock). 지원하지 않는 브라우저에서는 "송출 중에는 화면을 켜 두세요"를 보여 준다. |
-| 안내 문구 | 카메라·마이크 권한 거절, HTTPS가 아닌 주소, 카메라 없음·사용 중, 송출 연결 실패(같은 와이파이인지 확인하라는 안내 포함)를 각각 한국어로 알려 준다. |
+| 안내 문구 | 카메라·마이크 권한 거절, HTTPS가 아닌 주소, 카메라 없음·사용 중, 송출 연결 실패(같은 와이파이인지 확인하라는 안내 포함. 배포 서버에서는 같은 와이파이가 아니어도 된다)를 각각 한국어로 알려 준다. |
 | 송출·종료 보호 | 다른 사람이 내 방송을 끄거나 다른 영상을 끼워 보내지 못하게 한다. 2단계에서는 시작한 화면만 받는 송출 키로 지켰고, 3단계에서는 송출 키를 없애고 로그인한 소유자만 송출 연결과 종료를 하게 바꿨다([ADR 0005](docs/adr/0005-stream-key-instead-of-login.md)). |
 | 방송 상태 | 준비 → 방송 중 → 종료 순서로만 바뀌고 되돌아가지 않는다. 시작했지만 30초 안에 영상이 들어오지 않은 방송은 버려지며 화면 어디에도 보이지 않는다. |
 | 목록 (`/`) | 방송 중인 방송이 있으면 맨 위에 "지금 라이브" 칸이 나온다. 그 아래 녹화·라이브 방송이 함께 최신순으로 나온다. 카드마다 녹화 / 빨간 LIVE / 종료 표시가 붙는다. 5초마다 저절로 갱신된다. |
@@ -152,9 +430,9 @@
 - 로그인·인가, 방송 소유자(3단계에서 구현). 2단계의 송출 키는 로그인이 아니라 방송 하나에만 쓰는 열쇠였다.
 - 댓글(3단계에서 구현), 후원(4단계에서 구현)
 - 라이브 다시 보기(녹화 저장), 썸네일, 시청자 수, 채팅
-- LTE·5G 등 컴퓨터와 다른 네트워크에서의 송출, TURN 서버. 휴대폰과 컴퓨터는 같은 와이파이에 있어야 한다([ADR 0004](docs/adr/0004-live-via-mediamtx-webrtc.md)).
+- LTE·5G 등 컴퓨터와 다른 네트워크에서의 송출, TURN 서버. 내 컴퓨터에서 실행할 때는 휴대폰과 컴퓨터가 같은 와이파이에 있어야 한다([ADR 0004](docs/adr/0004-live-via-mediamtx-webrtc.md)). 6단계의 배포 서버는 공인 IP가 있어 같은 와이파이가 아니어도(LTE·5G도) 송출된다.
 - 화질 선택, 송출 중 제목 바꾸기, 방송 수정·삭제([ADR 0002](docs/adr/0002-no-edit-or-delete-without-auth.md)). 제목 수정(방송 중에도)과 삭제는 3단계에서 소유자에게 열었다.
-- 실제 서버 배포. 내 컴퓨터와 Cloudflare 무료 터널까지만 한다.
+- 실제 서버 배포. 내 컴퓨터와 Cloudflare 무료 터널까지만 한다(6단계에서 배포했다).
 - 실시간 알림 장치(WebSocket 등). 목록과 시청 화면은 5초마다 서버에 다시 묻는다.
 
 ## 1단계 구현 범위 (그대로 유지)
@@ -178,7 +456,7 @@
 - 라이브 송출 (2단계에서 구현), 댓글 (3단계에서 구현), 후원 (4단계에서 구현)
 - 영상 변환(HLS 등)·화질 선택·코덱 검사([ADR 0001](docs/adr/0001-serve-original-mp4.md)), 썸네일 생성, 재생 시간 표시
 - 목록 페이지네이션·검색, 업로드 이어 올리기, 도배 방지
-- 실제 서버 배포와 HTTPS. 1단계는 내 컴퓨터에서 실행한다.
+- 실제 서버 배포와 HTTPS. 1단계는 내 컴퓨터에서 실행한다(6단계에서 배포했다).
 
 ## 구성
 
@@ -214,7 +492,7 @@
 ```
 
 - **터널**: 휴대폰 브라우저는 HTTPS 주소에서만 카메라를 쓰게 해 준다. 그래서 `cloudflared`로 `https://…trycloudflare.com` 주소를 만든다. 터널은 화면과 연결 요청만 나른다.
-- **같은 와이파이**: 영상 자체는 터널을 지나지 않고, 휴대폰이 같은 와이파이 안의 컴퓨터(`LAN_IP`의 UDP 8189번)로 직접 보낸다. 그래서 휴대폰과 컴퓨터가 같은 와이파이에 있어야 한다. 손님용 와이파이처럼 기기끼리 막아 둔 망에서는 송출이 연결되지 않는다.
+- **같은 와이파이**: 영상 자체는 터널을 지나지 않고, 휴대폰이 같은 와이파이 안의 컴퓨터(`LAN_IP`의 UDP 8189번)로 직접 보낸다. 그래서 휴대폰과 컴퓨터가 같은 와이파이에 있어야 한다. 손님용 와이파이처럼 기기끼리 막아 둔 망에서는 송출이 연결되지 않는다. 이것은 내 컴퓨터에서 실행할 때의 이야기다. 6단계의 배포 서버는 공인 IP로 영상을 받으므로 휴대폰이 어느 망에 있어도 된다(위 "6단계 구현 범위").
 - **보안 경계**: MediaMTX의 HTTP 포트(8889, 9997)는 내 컴퓨터 안(127.0.0.1)에만 열린다. 휴대폰과 시청자는 반드시 우리 서버를 거쳐야 MediaMTX에 닿으므로, 송출 권한 확인(3단계부터 소유자 확인)을 건너뛸 수 없다.
 - **상태 감시기**: 서버가 켜지면 2초마다 MediaMTX의 "지금 영상이 들어오는 경로"(`live/<방송 번호>`) 목록과 DB를 맞춘다. 영상이 들어오면 방송 중, 사라지면 종료, 준비로 30초가 지나면 버려짐이 된다.
 
@@ -302,8 +580,18 @@
 | `src/config.rs`, `src/server.rs` | 환경 변수 읽기(토스 키 검사 포함), DB 접속, 라우터 조립, 상태 감시기와 후원 만료 정리 시작 |
 | `migrations/` | 표 만들기 SQL. 서버가 켜질 때 자동으로 적용한다. 4단계의 주문서 표는 `20261122100000_donation_orders.sql`이다(금액 범위·100원 단위 `CHECK`, 주문 번호·결제 키 고유 제약). |
 | `docker-compose.yml` | PostgreSQL과 MediaMTX. MediaMTX 설정도 이 파일의 `configs.mediamtx`에 있으며, WebRTC와 관리 API만 켠다. |
+| `src/health.rs` | 상태 확인 `GET /healthz`(6단계) |
+| `src/auth/app_cors.rs` | 앱 출처에만 공개 읽기·시청 연결 CORS를 여는 규칙(6단계) |
+| `src/download.rs` | 다운로드 페이지 `/download`(6단계) |
+| `src/app/` | 앱(6단계): 서버 연결 모듈(`deploy_server.rs`, 목록·단건 읽기, 영상·WHEP·웹 주소, 연결 실패 문구), 앱 시작과 화면(`screens.rs`, 서버 주소는 빌드할 때 `CHZZK_APP_SERVER_URL`로 정한다) |
+| `Dockerfile` | 배포 서버용 앱 이미지(ARM64) |
+| `deploy/compose.yml`, `deploy/.env.example` | 배포 서버의 Docker Compose(Caddy·앱·PostgreSQL·MediaMTX, Caddy·MediaMTX 설정 포함)와 서버 `.env` 자리표시자 |
+| `deploy/oci/` | OCI 인프라 만들기 스크립트(`create-infra.sh`)와 첫 부팅 설정(`cloud-init.yaml`) |
+| `.github/workflows/` | 검사(`ci.yml`), 서버 배포(`deploy.yml`), 데스크톱 앱 빌드·Release(`app-release.yml`), iOS TestFlight(`ios-testflight.yml`) |
+| `scripts/` | 서버 배포(`deploy-server.sh`), 데스크톱 앱 묶기·서명(`bundle-app.sh`), iOS 앱 묶기·서명·업로드(`bundle-ios.sh`, `asc.py`), README 테스트 개수·비밀 키 검사 |
+| `Dioxus.toml`, `ios/` | 앱 이름·번들 설정, iOS 아이콘 |
 
-설계 결정은 [docs/adr/](docs/adr/), 용어는 [GLOSSARY.md](GLOSSARY.md)에 있다. 토스페이먼츠에 대해 조사한 사실(키 종류, 돌아오는 주소의 값, 승인 통지, 테스트 장치)은 [docs/toss-payments.md](docs/toss-payments.md)에 모았다.
+설계 결정은 [docs/adr/](docs/adr/), 용어는 [GLOSSARY.md](GLOSSARY.md)에 있다. 토스페이먼츠에 대해 조사한 사실(키 종류, 돌아오는 주소의 값, 승인 통지, 테스트 장치)은 [docs/toss-payments.md](docs/toss-payments.md)에 모았다. 배포·앱에 대해서는 서버 자동 배포 [docs/deploy.md](docs/deploy.md), 앱 빌드·서명·TestFlight [docs/desktop-release.md](docs/desktop-release.md), 조사 메모 [docs/deploy-notes.md](docs/deploy-notes.md)가 있다.
 
 ## 실행 방법
 
@@ -411,7 +699,9 @@ TOSS_SECRET_KEY=test_sk_여기에_내_테스트_시크릿_키
 휴대폰으로 송출하려면 두 가지가 필요하다.
 
 1. **HTTPS 주소**: 휴대폰 브라우저는 `https://` 주소(또는 `localhost`)에서만 카메라를 쓰게 해 준다. `http://192.168.x.x:8080`으로 들어오면 송출 화면에 "HTTPS 주소로 접속해야 해요" 안내가 나온다. 그래서 Cloudflare 무료 터널로 HTTPS 주소를 만든다. Cloudflare 계정은 필요 없다.
-2. **같은 와이파이**: 휴대폰과 컴퓨터를 같은 와이파이에 연결한다. 휴대폰의 모바일 데이터(LTE·5G)로는 송출되지 않는다.
+2. **같은 와이파이**: 휴대폰과 컴퓨터를 같은 와이파이에 연결한다. 내 컴퓨터에서 실행할 때는 휴대폰의 모바일 데이터(LTE·5G)로 송출되지 않는다.
+
+배포 서버(https://chzzk.haroobuzii.com)에서는 둘 다 필요 없다. 이미 HTTPS이고 서버에 공인 IP가 있어, 터널 없이 휴대폰이 LTE·5G나 아무 와이파이에서 송출할 수 있다.
 
 ### cloudflared 설치
 
@@ -505,7 +795,7 @@ dx serve --platform web --addr 0.0.0.0
 준비
 
 - 위 "실행 방법" 1~5단계: `.env`의 `LAN_IP`, `docker compose up -d`, `dx serve --platform web`, `cloudflared tunnel --url http://localhost:8080`
-- 휴대폰과 컴퓨터를 같은 와이파이에 연결한다.
+- 휴대폰과 컴퓨터를 같은 와이파이에 연결한다. (배포 서버 https://chzzk.haroobuzii.com 에서 해 볼 때는 터널도 같은 와이파이도 필요 없다. 아래 절차의 터널 주소와 `localhost`를 배포 서버 주소로 바꿔 읽는다.)
 - 휴대폰 브라우저(iOS Safari 또는 Android Chrome)에서 터널의 `https://…trycloudflare.com` 주소를 연다.
 - 3단계부터 라이브 시작에는 로그인이 필요하다. 휴대폰의 터널 주소에서 로그인한다(컴퓨터의 `localhost`에서 한 로그인과는 따로다). 아직 가입하지 않았으면 "회원가입"으로 아이디를 만든다.
 
@@ -765,7 +1055,7 @@ curl -s $B/api/broadcasts/$N/donations
 | 증상 | 확인할 것 |
 |---|---|
 | "HTTPS 주소로 접속해야 해요" | 휴대폰에서 `http://…` 주소로 들어왔다. 터널의 `https://…trycloudflare.com` 주소로 연다. |
-| "송출 서버와 연결하지 못했어요" | 휴대폰과 컴퓨터가 같은 와이파이인지, `.env`의 `LAN_IP`가 지금 와이파이 IP와 같은지, `LAN_IP`를 바꾼 뒤 `docker compose up -d`를 다시 했는지 확인한다. 손님용 와이파이·회사 와이파이처럼 기기끼리 막힌 망이면 다른 와이파이를 쓴다. 맥의 방화벽이 Docker의 연결을 막고 있지 않은지도 본다. |
+| "송출 서버와 연결하지 못했어요" | (내 컴퓨터에서 실행할 때) 휴대폰과 컴퓨터가 같은 와이파이인지, `.env`의 `LAN_IP`가 지금 와이파이 IP와 같은지, `LAN_IP`를 바꾼 뒤 `docker compose up -d`를 다시 했는지 확인한다. 손님용 와이파이·회사 와이파이처럼 기기끼리 막힌 망이면 다른 와이파이를 쓴다. 맥의 방화벽이 Docker의 연결을 막고 있지 않은지도 본다. |
 | 시청 화면이 검게 나온다 | "소리 켜기"를 누르거나 영상을 한 번 누른다. 그래도 안 나오면 새로고침한다. |
 | 터널 주소가 열리지 않는다 | `dx serve`가 켜져 있는지, 터널 명령의 포트가 `dx serve`의 포트와 같은지 확인한다. 막 만든 주소는 몇 초 뒤에 열린다. |
 | 서버가 "…는 토스 테스트 키(test_로 시작)여야 합니다"나 "TOSS_SECRET_KEY가 없습니다"로 켜지지 않는다 | `.env`의 토스 키가 API 개별 연동 **테스트** 키(`test_ck_`, `test_sk_`)인지, 두 줄이 다 있는지 본다. 라이브 키는 받지 않는다. 후원을 안 쓸 거면 두 줄을 다 지운다. |
@@ -833,9 +1123,11 @@ RUSTFLAGS="-D warnings" DATABASE_URL=postgres://chzzk:chzzk@localhost:5433/chzzk
 
 1단계 테스트 32개는 고치지 않고 그대로 통과한다(3단계에서는 위처럼 공용 도우미에만 로그인 쿠키를 붙였다). 2단계의 송출 키 단위 테스트는 송출 키와 함께 없어졌다.
 
-### 6단계 결과 (진행 중)
+### 6단계 결과 (2026-11-30)
 
-- `cargo test`: 252개 모두 통과 (`RUSTFLAGS="-D warnings"`로 실행). 4단계의 229개에 상태 확인 `/healthz`(티켓 01) 4개, 앱용 접근 허용(CORS, 티켓 02) 6개, 앱의 서버 연결 모듈(티켓 06, 가짜 HTTP 서버로 목록·단건 읽기, 영상·WHEP·웹 주소, 꺼진 서버·500의 연결 실패 문구) 5개, 라이브 상태 확인 결과의 반영(티켓 07, 종료·삭제·그대로) 3개, 다운로드 페이지(티켓 09, OS별 링크·설치 안내·TestFlight 준비 중/링크/특수 문자) 5개를 더했다. 1~4단계 테스트는 고치지 않았다.
+- `cargo test`: 252개 모두 통과 (`RUSTFLAGS="-D warnings"`로 실행). 4단계의 229개에 상태 확인 `/healthz`(티켓 01) 4개, 앱용 접근 허용(CORS, 티켓 02) 6개, 앱의 서버 연결 모듈(티켓 06, 가짜 HTTP 서버로 목록·단건 읽기, 영상·WHEP·웹 주소, 꺼진 서버·500의 연결 실패 문구) 5개, 라이브 상태 확인 결과의 반영(티켓 07, 종료·삭제·그대로) 3개, 다운로드 페이지(티켓 09, OS별 링크·설치 안내·TestFlight 준비 중/링크/특수 문자) 5개를 더했다. 1~4단계 테스트는 고치지 않았다. 맥 앱을 서명·공증한 뒤 다운로드 페이지의 맥 설치 안내를 바꾸며 그 문구 테스트를 고쳤다(개수는 그대로).
+- 배포·앱의 실제 확인 결과는 위 "6단계 구현 범위 → 테스트한 OS·아키텍처와 결과" 표에 있다. Windows 실행 확인만 남았다.
+- 자동 배포: main 푸시로 "서버 배포"가 초록불로 끝나고 `/healthz`의 `version`이 새 커밋 해시로 바뀌었다. "앱 배포"가 Release `app-latest`에 세 파일(`chzzk-windows-x64.msi`, `chzzk-macos-arm64.dmg`, `chzzk-macos-x64.dmg`)을 올렸다. "iOS TestFlight"가 빌드를 올렸다(빌드 4를 아이폰에서 확인).
 - 데스크톱 앱 (티켓 06): 맥에서 로컬 서버를 가리키는 앱(`CHZZK_APP_SERVER_URL=http://127.0.0.1:8006 dx serve --desktop --no-default-features --features app --fullstack false`)으로 확인했다. 목록에 녹화·종료 카드와 소유자·시각이 보였고, 녹화 방송이 앱 안에서 재생되며 20초 지점으로 건너뛰어졌다. "웹에서 열기"는 기본 브라우저에서 같은 방송 페이지를 열었다. 서버를 끄면 "서버에 연결할 수 없어요"와 "다시 시도"가 보였다.
 - 다운로드 페이지 (티켓 09): 로컬 서버의 첫 화면 머리글 "앱 다운로드"를 눌러 `/download`로 갔다. 컴퓨터 폭과 휴대폰 폭(390px) 모두 OS별 버튼, 설치 안내, iOS "준비 중"이 한 화면 폭 안에 읽기 좋게 보였다.
 
