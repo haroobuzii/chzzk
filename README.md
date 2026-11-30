@@ -262,7 +262,7 @@ main 푸시
 | 배포 서버 | `curl` | `/healthz` 200, `http://` → 308, `sudo reboot` 뒤 서비스 자동 시작과 데이터 유지 | 됨 (2026-11-23) |
 | macOS 15, Apple Silicon(arm64) | `/download` → `chzzk-macos-arm64.dmg` (`app-latest`, 2026-11-30 빌드) | dmg → 응용 프로그램 → 실행 | 경고 없이 열리고 정상 동작. `spctl`로 dmg와 앱 모두 `accepted`(`Notarized Developer ID`), `stapler validate` 통과 |
 | macOS, Intel(x64) | `chzzk-macos-x64.dmg` | 기기가 없어 실행은 못 했다 | CI에서 서명·공증·`spctl` 확인 통과 |
-| Windows x64 | `/download` → `chzzk-windows-x64.msi` | 설치·실행, 목록, 재생 | **(확인 예정)** |
+| Windows x64 | `/download` → `chzzk-windows-x64.msi` | 설치·실행, 목록, 재생 | 사용자 확인(2026-11-30): 정상 동작 |
 | iPhone (iOS) | TestFlight 빌드 4 (내부 테스트 그룹) | 설치·실행, 목록, 방송 상세 | 목록이 화면 폭에 맞고, 상세에서 녹화 재생 버튼·"웹에서 열기"·"목록으로"가 보인다 |
 | macOS 15 앱의 라이브 시청 | 로컬 서버를 가리킨 개발 빌드(2026-11-23) | WKWebView에서 WHEP 시청, 방송 종료 반영, WebRTC가 없을 때 안내 | 됨. 640x360 영상이 재생되고, 종료 5초 안에 "방송이 종료되었습니다", WebRTC를 지우면 "웹에서 시청하기"가 보였다 |
 

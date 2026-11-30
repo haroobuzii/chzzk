@@ -10,10 +10,10 @@
 
 **Blocked by:** 06
 
-**Status:** done (Windows 사람 확인은 티켓 11에서)
+**Status:** done
 
 - [x] 푸시 후 Release `app-latest`에 세 파일이 올라간다. (main 푸시마다 "앱 배포" 성공, `app-latest`에 msi·arm64 dmg·x64 dmg 세 파일)
-- [ ] Windows에서 설치·실행되어 배포 서버 목록이 보인다(사람 확인). (확인 예정, README 결과 표에 "(확인 예정)"으로 남김)
+- [x] Windows에서 설치·실행되어 배포 서버 목록이 보인다(사람 확인, 2026-11-30 사용자 확인).
 - [x] 맥에서 서명·공증된 앱이 경고 없이 열린다(서명 키 등록 뒤, 사람 확인). (2026-11-30 macOS 15 Apple Silicon, manual-checks.md)
 
 **구현 메모**
