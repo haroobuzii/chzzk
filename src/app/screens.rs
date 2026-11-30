@@ -2,7 +2,9 @@
 //!
 //! 앱에는 로그인·댓글·후원·등록·송출이 없다. 방송 상세의 "웹에서 열기"가 기본 브라우저에서 같은 방송의 웹 페이지를 연다(ADR 0009).
 
-use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+use dioxus::desktop::LogicalSize;
+use dioxus::desktop::{Config, WindowBuilder};
 use dioxus::prelude::*;
 
 use super::deploy_server::{ConnectionError, DeployServer};
@@ -25,9 +27,10 @@ fn server_url() -> &'static str {
 
 /// 앱 창을 띄운다.
 pub fn launch() {
-    let window = WindowBuilder::new()
-        .with_title("녹화방송")
-        .with_inner_size(LogicalSize::new(1100.0, 760.0));
+    let window = WindowBuilder::new().with_title("녹화방송");
+    // 창 크기는 데스크톱에서만 정한다. 아이폰에 주면 화면보다 큰 1100×760 창이 되어 오른쪽과 아래가 잘린다.
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    let window = window.with_inner_size(LogicalSize::new(1100.0, 760.0));
     // 아이폰 웹뷰는 viewport가 없으면 980px 폭으로 그려 화면이 잘린다. 처음 그리기 전에 들어가도록 머리에 넣는다.
     // 노치·홈 막대 자리(safe area)는 본문에서 비워 둔다.
     let head = r#"<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
