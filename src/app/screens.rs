@@ -28,8 +28,16 @@ pub fn launch() {
     let window = WindowBuilder::new()
         .with_title("녹화방송")
         .with_inner_size(LogicalSize::new(1100.0, 760.0));
+    // 아이폰 웹뷰는 viewport가 없으면 980px 폭으로 그려 화면이 잘린다. 처음 그리기 전에 들어가도록 머리에 넣는다.
+    // 노치·홈 막대 자리(safe area)는 본문에서 비워 둔다.
+    let head = r#"<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }</style>"#;
     dioxus::LaunchBuilder::desktop()
-        .with_cfg(Config::new().with_window(window))
+        .with_cfg(
+            Config::new()
+                .with_window(window)
+                .with_custom_head(head.to_string()),
+        )
         .launch(App);
 }
 
