@@ -24,6 +24,9 @@ services:
       # 인증서와 계정 정보. 지워지면 다시 발급받아야 하므로 볼륨에 둔다.
       - caddy-data:/data
       - caddy-config:/config
+    # edge: 같은 서버의 쿼카카페(팀 프로젝트, /srv/cafe)로 가는 길. 쿼카카페 컨테이너는 여기에만 붙고
+    # chzzk의 app·db에는 닿지 않는다. 2026-12-04 쿼카카페를 내리면 edge와 아래 cafe 블록을 지운다.
+    networks: [default, edge]
     depends_on:
       - app
 
@@ -95,6 +98,12 @@ volumes:
   videos:
   db-data:
 
+networks:
+  default: {}
+  # 쿼카카페와 같이 쓰는 네트워크. 이름을 고정해서 쿼카카페 compose가 external로 붙는다.
+  edge:
+    name: edge
+
 configs:
   # Caddy 설정. ${...}는 docker compose가 .env 값으로 채운다.
   caddyfile:
@@ -117,6 +126,22 @@ configs:
       	}
       	# X-Forwarded-Proto: https를 붙여 넘기므로 앱이 세션 쿠키에 Secure를 붙인다.
       	reverse_proxy app:8080
+      }
+
+      # 쿼카카페(팀 프로젝트 quokkajava/cafeproject1). 2026-12-04에 내린다.
+      # API·이미지·Swagger는 백엔드(Spring)로, 나머지 화면은 프론트(Next.js)로 보낸다.
+      ${CAFE_DOMAIN:-cafe.haroobuzii.com} {
+      	# 백엔드 multipart 상한(10MB)에 머리 몫을 조금 더한 값.
+      	request_body {
+      		max_size 11MiB
+      	}
+      	@cafe_back path /api/* /images/* /uploads/* /swagger-ui* /v3/api-docs*
+      	handle @cafe_back {
+      		reverse_proxy cafe-back:8080
+      	}
+      	handle {
+      		reverse_proxy cafe-front:3000
+      	}
       }
 
   # MediaMTX 설정. ../docker-compose.yml의 개발용 설정과 같다. 한쪽을 바꾸면 다른 쪽도 바꾼다.
