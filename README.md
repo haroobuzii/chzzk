@@ -226,7 +226,7 @@ main 푸시
 | Windows 10 이상 | x64 | [chzzk-windows-x64.msi](https://github.com/haroobuzii/chzzk/releases/download/app-latest/chzzk-windows-x64.msi) |
 | macOS 11 이상 | Apple Silicon(arm64) | [chzzk-macos-arm64.dmg](https://github.com/haroobuzii/chzzk/releases/download/app-latest/chzzk-macos-arm64.dmg) |
 | macOS 11 이상 | Intel(x64) | [chzzk-macos-x64.dmg](https://github.com/haroobuzii/chzzk/releases/download/app-latest/chzzk-macos-x64.dmg) |
-| iOS 15 이상 (iPhone) | arm64 | TestFlight 공개 링크 (베타 앱 심사 대기 중. 링크가 나오면 다운로드 페이지에 "TestFlight에서 설치"가 보인다) |
+| iOS 15 이상 (iPhone) | arm64 | TestFlight 공개 링크 <https://testflight.apple.com/join/8cMkaXQq> (2026-12-02 베타 앱 심사 통과, 다운로드 페이지에도 있다) |
 
 **Windows**
 

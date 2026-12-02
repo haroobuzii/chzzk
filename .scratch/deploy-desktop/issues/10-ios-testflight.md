@@ -11,11 +11,11 @@
 
 **Blocked by:** 06, Apple 개발자 승인
 
-**Status:** done (public link pending)
+**Status:** done
 
 - [x] 푸시 후 TestFlight에 새 빌드가 보인다. (t10-ios 시험 실행에서 빌드 0.1.0 (0.1)이 올라가 처리 상태 VALID. main 푸시 경로도 확인: 2026-11-29~30 main 푸시마다 "iOS TestFlight" 성공, 빌드 4(`26c1da1`)를 아이폰에 설치)
 - [ ] 공개 링크로 아이폰에 설치해 목록·녹화 재생이 된다(사람 확인). (일부 확인: TestFlight 내부 그룹으로 빌드 4를 설치해 목록이 화면 폭에 맞고 상세에 녹화 재생 버튼·"웹에서 열기"가 보임, manual-checks.md. 공개 링크 설치는 베타 앱 심사 뒤)
-- [ ] 다운로드 페이지에 TestFlight 링크가 나온다. (외부 테스트 베타 앱 심사 대기 중. 공개 링크가 나오면 서버 `.env`의 `TESTFLIGHT_URL`에 넣는다)
+- [x] 다운로드 페이지에 TestFlight 링크가 나온다. (2026-12-02 베타 앱 심사 통과, 공개 링크 `https://testflight.apple.com/join/8cMkaXQq`를 서버 `.env`의 `TESTFLIGHT_URL`에 넣고 `/download`에서 확인)
 
 **구현 메모**
 - 워크플로 `.github/workflows/ios-testflight.yml`(main 푸시·수동 실행, Secrets 없으면 notice 후 건너뜀), 스크립트 `scripts/bundle-ios.sh`, API 도우미 `scripts/asc.py`(표준 라이브러리 + openssl), 아이콘 `ios/Assets.xcassets`, 설명 `docs/desktop-release.md` "iOS 앱(TestFlight)".

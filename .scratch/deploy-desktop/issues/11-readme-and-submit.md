@@ -18,7 +18,7 @@
 
 **Blocked by:** 01~10
 
-**Status:** in-progress (TestFlight 공개 링크와 `step-6` 태그가 남음)
+**Status:** in-progress (`step-6` 태그가 남음)
 
 - [x] README에 과제 원문 체크리스트 항목이 모두 들어 있다.
 - [x] 테스트 개수 검사와 비밀 키 검사가 통과한다.
